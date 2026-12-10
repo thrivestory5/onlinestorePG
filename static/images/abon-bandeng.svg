@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+  <defs>
+    <linearGradient id="bg5" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF8E1"/>
+      <stop offset="100%" stop-color="#FFECB3"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="280" rx="20" fill="url(#bg5)"/>
+  <rect x="135" y="100" width="130" height="130" rx="22" fill="#FFFFFF" stroke="#FF8F00" stroke-width="4"/>
+  <rect x="145" y="92" width="110" height="22" rx="8" fill="#E65100"/>
+  <circle cx="200" cy="168" r="42" fill="#FFB300" opacity="0.9"/>
+  <path d="M175 162 Q190 150 205 165 Q218 175 228 160" stroke="#BF360C" stroke-width="3" fill="none"/>
+  <path d="M172 175 Q195 162 225 178" stroke="#8D3B00" stroke-width="2.5" fill="none"/>
+  <text x="200" y="52" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="18" fill="#E65100">ABON BANDENG</text>
+  <text x="200" y="74" text-anchor="middle" font-family="sans-serif" font-weight="600" font-size="13" fill="#EF6C00">Suwir Gurih • Tanpa Pengawet</text>
+</svg>

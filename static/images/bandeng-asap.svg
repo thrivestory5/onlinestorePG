@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EFEBE9"/>
+      <stop offset="100%" stop-color="#D7CCC8"/>
+    </linearGradient>
+    <linearGradient id="fish2" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0%" stop-color="#4E342E"/>
+      <stop offset="55%" stop-color="#8D6E63"/>
+      <stop offset="100%" stop-color="#A1887F"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="280" rx="20" fill="url(#bg2)"/>
+  <ellipse cx="200" cy="188" rx="135" ry="40" fill="#FFFFFF" stroke="#BCAAA4" stroke-width="4"/>
+  <!-- Smoke wisps -->
+  <path d="M150 115 Q140 95 155 80 M200 110 Q215 90 198 72 M250 115 Q240 95 256 80" stroke="#8D6E63" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.45"/>
+  <!-- Bandeng Asap -->
+  <path d="M100 160 Q195 115 288 152 Q315 138 326 125 Q316 153 326 178 Q305 165 285 164 Q195 195 100 160 Z" fill="url(#fish2)" stroke="#3E2723" stroke-width="2.5"/>
+  <circle cx="128" cy="153" r="5" fill="#FFF8E1"/>
+  <circle cx="127" cy="153" r="2.5" fill="#212121"/>
+  <text x="200" y="50" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="18" fill="#3E2723">BANDENG ASAP</text>
+  <text x="200" y="72" text-anchor="middle" font-family="sans-serif" font-weight="600" font-size="13" fill="#5D4037">Aroma Batok Kelapa • Tahan Lama</text>
+</svg>

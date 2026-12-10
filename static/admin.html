@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — Bandeng Nusantara</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="/admin" class="brand">
+        <div class="brand-logo">AD</div>
+        <div>
+          <span class="brand-title">Admin Panel Bandeng</span>
+          <span class="brand-sub">Konfirmasi Pesanan, Payment Gateway &amp; Produk</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a href="/" class="btn btn-outline btn-sm">Lihat Toko</a>
+        <button id="btnAdminLogout" class="btn btn-primary btn-sm" style="display:none;" onclick="adminLogout()">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top:20px; padding-bottom:60px;">
+    <!-- Admin Login -->
+    <section id="adminLoginWrap" style="max-width:420px; margin:40px auto; display:none;">
+      <div style="background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:24px; box-shadow:var(--shadow-md);">
+        <h2 style="color:var(--primary); margin-bottom:6px;">Login Admin Panel</h2>
+        <p style="font-size:0.86rem; color:var(--text-muted); margin-bottom:16px;">
+          Masuk untuk memantau konfirmasi pemesanan &amp; pembayaran Payment Gateway.
+        </p>
+        <div id="adminLoginAlert"></div>
+        <div class="alert alert-info" style="font-size:0.82rem;">
+          Default login: username <strong>admin</strong> / password <strong>admin123</strong>
+        </div>
+        <form onsubmit="submitAdminLogin(event)">
+          <div class="form-group">
+            <label>Username Admin</label>
+            <input id="adminUser" class="form-control" type="text" required value="admin" />
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input id="adminPass" class="form-control" type="password" required placeholder="Masukkan password admin" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Masuk Admin Panel</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Admin Dashboard -->
+    <section id="adminDashboardWrap" style="display:none;">
+      <div id="statsGrid" class="stats-grid"></div>
+
+      <div class="tabs" style="max-width:560px; margin-top:16px;">
+        <button class="tab-btn active" id="tabBtnOrders" onclick="switchAdminTab('orders')">Konfirmasi Pesanan</button>
+        <button class="tab-btn" id="tabBtnProducts" onclick="switchAdminTab('products')">Produk &amp; Harga DB</button>
+        <button class="tab-btn" id="tabBtnCustomers" onclick="switchAdminTab('customers')">Data Member</button>
+      </div>
+
+      <!-- Tab: Orders -->
+      <div id="tabOrders">
+        <div class="toolbar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input id="adminOrderSearch" type="search" placeholder="Cari no. pesanan, nama, kode member..." oninput="loadAdminOrders()" />
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="adminOrderStatusFilter" class="form-control" style="width:auto; min-width:210px;" onchange="loadAdminOrders()">
+              <option value="ALL">Semua Status Pesanan</option>
+              <option value="DIKONFIRMASI_PG">Dikonfirmasi PG (Perlu Proses)</option>
+              <option value="DIPROSES_ADMIN">Diproses Admin</option>
+              <option value="DIKIRIM">Dikirim</option>
+              <option value="SELESAI">Selesai</option>
+              <option value="MENUNGGU_PEMBAYARAN">Menunggu Pembayaran</option>
+              <option value="DIBATALKAN">Dibatalkan</option>
+            </select>
+            <button class="btn btn-outline" onclick="refreshAllAdmin()">↻ Refresh</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No. Pesanan</th>
+                <th>Konsumen &amp; Member</th>
+                <th>Item Dipesan</th>
+                <th>Total &amp; Payment Gateway</th>
+                <th>Status</th>
+                <th>Aksi Konfirmasi</th>
+              </tr>
+            </thead>
+            <tbody id="adminOrdersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab: Products -->
+      <div id="tabProducts" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <h3 style="color:var(--primary);">Daftar Produk &amp; Harga Database</h3>
+          <button class="btn btn-accent btn-sm" onclick="openProductModal()">+ Tambah Produk</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Produk</th>
+                <th>Kategori</th>
+                <th>Berat</th>
+                <th>Harga DB</th>
+                <th>Stok</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="adminProductsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab: Customers -->
+      <div id="tabCustomers" style="display:none;">
+        <h3 style="color:var(--primary); margin-bottom:14px;">Direktori Konsumen &amp; Kode Member</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kode Member</th>
+                <th>Nama Lengkap</th>
+                <th>Email &amp; WhatsApp</th>
+                <th>Alamat</th>
+                <th>Total Order</th>
+                <th>Total Belanja</th>
+              </tr>
+            </thead>
+            <tbody id="adminCustomersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Product Modal -->
+  <div id="productOverlay" class="overlay" onclick="if(event.target.id==='productOverlay') this.classList.remove('open')">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="prodModalTitle">Tambah / Edit Produk</h2>
+        <button class="close-btn" onclick="document.getElementById('productOverlay').classList.remove('open')">✕</button>
+      </div>
+      <form onsubmit="saveProduct(event)">
+        <input type="hidden" id="prodId" />
+        <div class="form-group">
+          <label>Nama Produk</label>
+          <input id="prodName" class="form-control" required />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label>Kategori</label>
+            <input id="prodCategory" class="form-control" required value="Presto" />
+          </div>
+          <div class="form-group">
+            <label>Berat (gram)</label>
+            <input id="prodWeight" class="form-control" type="number" required value="400" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label>Harga (Rp)</label>
+            <input id="prodPrice" class="form-control" type="number" required min="0" />
+          </div>
+          <div class="form-group">
+            <label>Stok</label>
+            <input id="prodStock" class="form-control" type="number" required min="0" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Deskripsi</label>
+          <textarea id="prodDesc" class="form-control" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Simpan ke Database</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/admin.js"></script>
+</body>
+</html>

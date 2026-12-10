@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF3E0"/>
+      <stop offset="100%" stop-color="#FFE0B2"/>
+    </linearGradient>
+    <linearGradient id="fish1" x1="0" y1="0" x2="1" y2="0.5">
+      <stop offset="0%" stop-color="#E65100"/>
+      <stop offset="50%" stop-color="#FB8C00"/>
+      <stop offset="100%" stop-color="#FFB74D"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="280" rx="20" fill="url(#bg1)"/>
+  <ellipse cx="200" cy="185" rx="135" ry="42" fill="#FFFFFF" stroke="#E0C097" stroke-width="4"/>
+  <ellipse cx="200" cy="182" rx="115" ry="30" fill="#FFF8EE"/>
+  <!-- Banana leaf -->
+  <path d="M90 175 Q200 140 310 175 Q200 205 90 175 Z" fill="#43A047" opacity="0.88"/>
+  <!-- Bandeng Presto Golden -->
+  <path d="M105 155 Q195 110 285 148 Q312 135 322 122 Q314 150 324 176 Q305 162 285 160 Q195 190 105 155 Z" fill="url(#fish1)" stroke="#BF360C" stroke-width="2.5"/>
+  <circle cx="132" cy="148" r="5" fill="#FFF"/>
+  <circle cx="131" cy="148" r="2.5" fill="#212121"/>
+  <path d="M165 135 Q172 150 165 168 M190 130 Q197 148 190 170 M215 132 Q222 148 215 168 M240 136 Q246 148 240 164" stroke="#BF360C" stroke-width="2" fill="none" opacity="0.5"/>
+  <!-- Sambal & Lime -->
+  <circle cx="120" cy="182" r="14" fill="#D32F2F"/>
+  <circle cx="275" cy="182" r="12" fill="#7CB342"/>
+  <text x="200" y="52" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="18" fill="#8D3B00">BANDENG PRESTO</text>
+  <text x="200" y="74" text-anchor="middle" font-family="sans-serif" font-weight="600" font-size="13" fill="#B25E19">Duri Lunak • Bumbu Rempah</text>
+</svg>

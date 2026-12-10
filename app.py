@@ -1,8 +1,11 @@
+import base64
 import json
 import mimetypes
 import os
 import re
 import secrets
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -313,6 +316,53 @@ class BandengHandler(BaseHTTPRequestHandler):
                     ).fetchone()
                     o["payment_transaction"] = dict(tx) if tx else None
                 return json_response(self, 200, {"orders": orders})
+
+            if path == "/api/admin/upload-image":
+                admin = self._current_admin(conn)
+                if not admin:
+                    return json_response(self, 401, {"error": "Unauthorized"})
+                raw_b64 = (body.get("data_base64") or "").strip()
+                if "," in raw_b64 and raw_b64.startswith("data:"):
+                    raw_b64 = raw_b64.split(",", 1)[1]
+                filename = re.sub(r"[^a-zA-Z0-9._-]", "-", (body.get("filename") or "product.jpg")).strip("-") or "product.jpg"
+                content_type = (body.get("content_type") or "image/jpeg").strip().lower()
+                if content_type not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
+                    return json_response(self, 400, {"error": "Format gambar harus JPG, PNG, WebP, atau GIF."})
+                try:
+                    img_bytes = base64.b64decode(raw_b64, validate=True)
+                except Exception:
+                    return json_response(self, 400, {"error": "Data gambar tidak valid."})
+                if len(img_bytes) == 0 or len(img_bytes) > 4 * 1024 * 1024:
+                    return json_response(self, 400, {"error": "Ukuran gambar maksimal 4 MB."})
+
+                blob_token = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
+                if blob_token:
+                    blob_url = f"https://blob.vercel-storage.com/products/{secrets.token_hex(4)}-{filename}"
+                    req = urllib.request.Request(
+                        blob_url,
+                        data=img_bytes,
+                        headers={
+                            "Authorization": f"Bearer {blob_token}",
+                            "x-api-version": "7",
+                            "x-content-type": content_type,
+                            "x-add-random-suffix": "1",
+                        },
+                        method="PUT",
+                    )
+                    try:
+                        with urllib.request.urlopen(req, timeout=20) as resp:
+                            res_data = json.loads(resp.read().decode("utf-8"))
+                        return json_response(self, 200, {"url": res_data["url"], "storage": "vercel-blob"})
+                    except urllib.error.HTTPError as e:
+                        err_body = e.read().decode("utf-8", errors="ignore")
+                        return json_response(self, 502, {"error": f"Gagal upload ke Vercel Blob: {err_body}"})
+                else:
+                    up_dir = os.path.join(STATIC_DIR, "images", "uploads")
+                    os.makedirs(up_dir, exist_ok=True)
+                    out_name = f"{secrets.token_hex(4)}-{filename}"
+                    with open(os.path.join(up_dir, out_name), "wb") as f:
+                        f.write(img_bytes)
+                    return json_response(self, 200, {"url": f"/images/uploads/{out_name}", "storage": "local"})
 
             if path == "/api/admin/products":
                 admin = self._current_admin(conn)
@@ -778,6 +828,53 @@ class BandengHandler(BaseHTTPRequestHandler):
                 )
                 conn.commit()
                 return json_response(self, 200, {"message": "Status pesanan berhasil diperbarui."})
+
+            if path == "/api/admin/upload-image":
+                admin = self._current_admin(conn)
+                if not admin:
+                    return json_response(self, 401, {"error": "Unauthorized"})
+                raw_b64 = (body.get("data_base64") or "").strip()
+                if "," in raw_b64 and raw_b64.startswith("data:"):
+                    raw_b64 = raw_b64.split(",", 1)[1]
+                filename = re.sub(r"[^a-zA-Z0-9._-]", "-", (body.get("filename") or "product.jpg")).strip("-") or "product.jpg"
+                content_type = (body.get("content_type") or "image/jpeg").strip().lower()
+                if content_type not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
+                    return json_response(self, 400, {"error": "Format gambar harus JPG, PNG, WebP, atau GIF."})
+                try:
+                    img_bytes = base64.b64decode(raw_b64, validate=True)
+                except Exception:
+                    return json_response(self, 400, {"error": "Data gambar tidak valid."})
+                if len(img_bytes) == 0 or len(img_bytes) > 4 * 1024 * 1024:
+                    return json_response(self, 400, {"error": "Ukuran gambar maksimal 4 MB."})
+
+                blob_token = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
+                if blob_token:
+                    blob_url = f"https://blob.vercel-storage.com/products/{secrets.token_hex(4)}-{filename}"
+                    req = urllib.request.Request(
+                        blob_url,
+                        data=img_bytes,
+                        headers={
+                            "Authorization": f"Bearer {blob_token}",
+                            "x-api-version": "7",
+                            "x-content-type": content_type,
+                            "x-add-random-suffix": "1",
+                        },
+                        method="PUT",
+                    )
+                    try:
+                        with urllib.request.urlopen(req, timeout=20) as resp:
+                            res_data = json.loads(resp.read().decode("utf-8"))
+                        return json_response(self, 200, {"url": res_data["url"], "storage": "vercel-blob"})
+                    except urllib.error.HTTPError as e:
+                        err_body = e.read().decode("utf-8", errors="ignore")
+                        return json_response(self, 502, {"error": f"Gagal upload ke Vercel Blob: {err_body}"})
+                else:
+                    up_dir = os.path.join(STATIC_DIR, "images", "uploads")
+                    os.makedirs(up_dir, exist_ok=True)
+                    out_name = f"{secrets.token_hex(4)}-{filename}"
+                    with open(os.path.join(up_dir, out_name), "wb") as f:
+                        f.write(img_bytes)
+                    return json_response(self, 200, {"url": f"/images/uploads/{out_name}", "storage": "local"})
 
             if path == "/api/admin/products":
                 admin = self._current_admin(conn)

@@ -113,6 +113,7 @@
           <table>
             <thead>
               <tr>
+                <th>Gambar</th>
                 <th>Produk</th>
                 <th>Kategori</th>
                 <th>Berat</th>
@@ -182,6 +183,17 @@
             <label>Stok</label>
             <input id="prodStock" class="form-control" type="number" required min="0" />
           </div>
+        </div>
+        <div class="form-group">
+          <label>Foto Produk (Tersimpan di Vercel Blob)</label>
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
+            <img id="prodImgPreview" src="/images/bandeng-presto.jpg" alt="Preview" style="width:76px; height:56px; object-fit:cover; border-radius:10px; border:1px solid var(--border); background:var(--surface-alt);" />
+            <div style="flex:1; min-width:180px;">
+              <input id="prodImgFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="form-control" style="padding:8px;" onchange="uploadProductImage(event)" />
+              <small id="prodUploadStatus" style="color:var(--text-muted); display:block; margin-top:4px;">Pilih foto untuk upload otomatis ke Vercel Storage.</small>
+            </div>
+          </div>
+          <input id="prodImageUrl" class="form-control" type="text" required placeholder="/images/bandeng-presto.jpg atau URL Vercel Blob" oninput="document.getElementById('prodImgPreview').src = this.value || '/images/bandeng-presto.jpg'" />
         </div>
         <div class="form-group">
           <label>Deskripsi</label>

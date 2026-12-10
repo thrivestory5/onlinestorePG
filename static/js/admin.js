@@ -234,9 +234,12 @@ async function loadAdminProducts() {
       (p) => `
       <article class="admin-card">
         <div class="admin-card-head">
-          <div>
-            <strong>${escapeHtml(p.name)}</strong>
-            <div style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(p.category)} • ${p.weight_gram}g</div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" style="width:56px; height:44px; object-fit:cover; border-radius:8px; border:1px solid var(--border); flex-shrink:0;" />
+            <div>
+              <strong>${escapeHtml(p.name)}</strong>
+              <div style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(p.category)} • ${p.weight_gram}g</div>
+            </div>
           </div>
           <span class="status-badge ${p.is_active ? "status-paid" : "status-danger"}">${p.is_active ? "Aktif" : "Nonaktif"}</span>
         </div>
@@ -256,6 +259,9 @@ async function loadAdminProducts() {
     .map(
       (p) => `
       <tr>
+        <td>
+          <img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" style="width:64px; height:48px; object-fit:cover; border-radius:8px; border:1px solid var(--border); display:block;" />
+        </td>
         <td><strong>${escapeHtml(p.name)}</strong></td>
         <td>${escapeHtml(p.category)}</td>
         <td>${p.weight_gram}g</td>
@@ -279,8 +285,43 @@ function openProductModal(p = null) {
   document.getElementById("prodPrice").value = p ? p.price : 40000;
   document.getElementById("prodStock").value = p ? p.stock : 25;
   document.getElementById("prodDesc").value = p ? p.description : "";
+  const imgUrl = p && p.image_url ? p.image_url : "/images/bandeng-presto.jpg";
+  document.getElementById("prodImageUrl").value = imgUrl;
+  document.getElementById("prodImgPreview").src = imgUrl;
+  document.getElementById("prodImgFile").value = "";
+  document.getElementById("prodUploadStatus").textContent = "Pilih foto untuk upload otomatis ke Vercel Storage.";
   document.getElementById("prodModalTitle").textContent = p ? "Edit Produk & Harga DB" : "Tambah Produk Baru";
   document.getElementById("productOverlay").classList.add("open");
+}
+
+async function uploadProductImage(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById("prodUploadStatus");
+  statusEl.textContent = "Mengunggah gambar ke Vercel...";
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+      reader.readAsDataURL(file);
+    });
+    const res = await api("/api/admin/upload-image", {
+      method: "POST",
+      body: JSON.stringify({
+        filename: file.name,
+        content_type: file.type || "image/jpeg",
+        data_base64: dataUrl,
+      }),
+    });
+    document.getElementById("prodImageUrl").value = res.url;
+    document.getElementById("prodImgPreview").src = res.url;
+    statusEl.textContent = `Berhasil tersimpan (${res.storage === "vercel-blob" ? "Vercel Blob CDN" : "Lokal"})`;
+    showToast("Gambar berhasil diupload!");
+  } catch (err) {
+    statusEl.textContent = err.message;
+    showToast(err.message);
+  }
 }
 
 async function saveProduct(e) {
@@ -296,6 +337,7 @@ async function saveProduct(e) {
       price: Number(document.getElementById("prodPrice").value),
       stock: Number(document.getElementById("prodStock").value),
       description: document.getElementById("prodDesc").value.trim(),
+      image_url: document.getElementById("prodImageUrl").value.trim() || "/images/bandeng-presto.jpg",
       is_active: true,
     }),
   });

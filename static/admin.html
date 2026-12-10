@@ -84,6 +84,7 @@
             <button class="btn btn-outline" onclick="refreshAllAdmin()">↻ Refresh</button>
           </div>
         </div>
+        <div id="adminOrdersMobile" class="mobile-card-list"></div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -103,10 +104,11 @@
 
       <!-- Tab: Products -->
       <div id="tabProducts" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
           <h3 style="color:var(--primary);">Daftar Produk &amp; Harga Database</h3>
           <button class="btn btn-accent btn-sm" onclick="openProductModal()">+ Tambah Produk</button>
         </div>
+        <div id="adminProductsMobile" class="mobile-card-list"></div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -128,6 +130,7 @@
       <!-- Tab: Customers -->
       <div id="tabCustomers" style="display:none;">
         <h3 style="color:var(--primary); margin-bottom:14px;">Direktori Konsumen &amp; Kode Member</h3>
+        <div id="adminCustomersMobile" class="mobile-card-list"></div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -160,7 +163,7 @@
           <label>Nama Produk</label>
           <input id="prodName" class="form-control" required />
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="form-grid-2">
           <div class="form-group">
             <label>Kategori</label>
             <input id="prodCategory" class="form-control" required value="Presto" />
@@ -170,7 +173,7 @@
             <input id="prodWeight" class="form-control" type="number" required value="400" />
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="form-grid-2">
           <div class="form-group">
             <label>Harga (Rp)</label>
             <input id="prodPrice" class="form-control" type="number" required min="0" />

@@ -104,10 +104,63 @@ async function loadAdminOrders() {
 
   const res = await api("/api/admin/orders?" + params.toString());
   const tbody = document.getElementById("adminOrdersBody");
+  const mobileWrap = document.getElementById("adminOrdersMobile");
   if (!res.orders.length) {
     tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada pesanan.</td></tr>`;
+    mobileWrap.innerHTML = `<div class="admin-card" style="text-align:center; color:var(--text-muted);">Belum ada pesanan.</div>`;
     return;
   }
+
+  const statusOptions = (cur) => `
+    <option value="DIKONFIRMASI_PG" ${cur === "DIKONFIRMASI_PG" ? "selected" : ""}>DIKONFIRMASI_PG</option>
+    <option value="DIPROSES_ADMIN" ${cur === "DIPROSES_ADMIN" ? "selected" : ""}>DIPROSES_ADMIN</option>
+    <option value="DIKIRIM" ${cur === "DIKIRIM" ? "selected" : ""}>DIKIRIM</option>
+    <option value="SELESAI" ${cur === "SELESAI" ? "selected" : ""}>SELESAI</option>
+    <option value="DIBATALKAN" ${cur === "DIBATALKAN" ? "selected" : ""}>DIBATALKAN</option>
+  `;
+
+  mobileWrap.innerHTML = res.orders
+    .map((o) => {
+      const tx = o.payment_transaction;
+      const itemsHtml = o.items
+        .map((it) => `<div>• ${escapeHtml(it.product_name)} ×${it.quantity} (${rp(it.line_total)})</div>`)
+        .join("");
+      return `
+      <article class="admin-card">
+        <div class="admin-card-head">
+          <div>
+            <strong>${escapeHtml(o.order_number)}</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);">${new Date(o.created_at).toLocaleString("id-ID")}</div>
+          </div>
+          <span class="status-badge ${badgeClass(o.order_status)}">${escapeHtml(o.order_status)}</span>
+        </div>
+        <div style="font-size:0.88rem;">
+          <strong>${escapeHtml(o.customer_name)}</strong>
+          <span style="font-family:monospace; font-size:0.78rem; background:var(--surface-alt); padding:2px 6px; border-radius:6px; margin-left:4px;">
+            ${escapeHtml(o.member_code)}
+          </span>
+          <div style="color:var(--text-muted); font-size:0.82rem;">WA: ${escapeHtml(o.customer_whatsapp)}</div>
+          <div style="color:var(--text-muted); font-size:0.82rem;">${escapeHtml(o.shipping_address)}</div>
+        </div>
+        <div style="font-size:0.86rem; background:var(--surface-alt); padding:10px; border-radius:10px;">
+          ${itemsHtml}
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="font-size:1.05rem; color:var(--primary);">${rp(o.total_amount)}</strong>
+          ${
+            tx
+              ? `<span class="status-badge ${badgeClass(o.payment_status)}">PG: ${escapeHtml(o.payment_status)} (${rp(tx.paid_amount)})</span>`
+              : `<span class="status-badge status-pending">${escapeHtml(o.payment_method)}</span>`
+          }
+        </div>
+        <div class="admin-card-actions">
+          <select id="stm-${o.id}" class="form-control">${statusOptions(o.order_status)}</select>
+          <button class="btn btn-primary btn-block" onclick="confirmOrderStatus(${o.id}, 'stm-${o.id}')">Simpan Status Pesanan</button>
+        </div>
+      </article>
+      `;
+    })
+    .join("");
 
   tbody.innerHTML = res.orders
     .map((o) => {
@@ -148,13 +201,9 @@ async function loadAdminOrders() {
         <td>
           <div style="display:flex; flex-direction:column; gap:6px; min-width:165px;">
             <select id="st-${o.id}" class="form-control" style="min-height:36px; padding:4px 8px; font-size:0.84rem;">
-              <option value="DIKONFIRMASI_PG" ${o.order_status === "DIKONFIRMASI_PG" ? "selected" : ""}>DIKONFIRMASI_PG</option>
-              <option value="DIPROSES_ADMIN" ${o.order_status === "DIPROSES_ADMIN" ? "selected" : ""}>DIPROSES_ADMIN</option>
-              <option value="DIKIRIM" ${o.order_status === "DIKIRIM" ? "selected" : ""}>DIKIRIM</option>
-              <option value="SELESAI" ${o.order_status === "SELESAI" ? "selected" : ""}>SELESAI</option>
-              <option value="DIBATALKAN" ${o.order_status === "DIBATALKAN" ? "selected" : ""}>DIBATALKAN</option>
+              ${statusOptions(o.order_status)}
             </select>
-            <button class="btn btn-primary btn-sm" onclick="confirmOrderStatus(${o.id})">Simpan Status</button>
+            <button class="btn btn-primary btn-sm" onclick="confirmOrderStatus(${o.id}, 'st-${o.id}')">Simpan Status</button>
           </div>
         </td>
       </tr>
@@ -163,8 +212,9 @@ async function loadAdminOrders() {
     .join("");
 }
 
-async function confirmOrderStatus(orderId) {
-  const status = document.getElementById(`st-${orderId}`).value;
+async function confirmOrderStatus(orderId, selectId = null) {
+  const el = document.getElementById(selectId || `st-${orderId}`);
+  const status = el.value;
   await api("/api/admin/orders/confirm", {
     method: "POST",
     body: JSON.stringify({ order_id: orderId, order_status: status }),
@@ -176,6 +226,31 @@ async function confirmOrderStatus(orderId) {
 async function loadAdminProducts() {
   const res = await api("/api/admin/products");
   const tbody = document.getElementById("adminProductsBody");
+  const mobileWrap = document.getElementById("adminProductsMobile");
+
+  mobileWrap.innerHTML = res.products
+    .map(
+      (p) => `
+      <article class="admin-card">
+        <div class="admin-card-head">
+          <div>
+            <strong>${escapeHtml(p.name)}</strong>
+            <div style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(p.category)} • ${p.weight_gram}g</div>
+          </div>
+          <span class="status-badge ${p.is_active ? "status-paid" : "status-danger"}">${p.is_active ? "Aktif" : "Nonaktif"}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div style="font-size:1.05rem; font-weight:800; color:var(--primary);">${rp(p.price)}</div>
+            <div style="font-size:0.82rem; color:var(--text-muted);">Stok: ${p.stock}</div>
+          </div>
+          <button class="btn btn-outline" onclick='openProductModal(${JSON.stringify(p)})'>Edit Produk</button>
+        </div>
+      </article>
+    `
+    )
+    .join("");
+
   tbody.innerHTML = res.products
     .map(
       (p) => `
@@ -231,10 +306,39 @@ async function saveProduct(e) {
 async function loadAdminCustomers() {
   const res = await api("/api/admin/customers");
   const tbody = document.getElementById("adminCustomersBody");
+  const mobileWrap = document.getElementById("adminCustomersMobile");
   if (!res.customers.length) {
     tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">Belum ada member terdaftar.</td></tr>`;
+    mobileWrap.innerHTML = `<div class="admin-card" style="text-align:center; color:var(--text-muted);">Belum ada member terdaftar.</div>`;
     return;
   }
+
+  mobileWrap.innerHTML = res.customers
+    .map(
+      (c) => `
+      <article class="admin-card">
+        <div class="admin-card-head">
+          <div>
+            <strong>${escapeHtml(c.full_name)}</strong>
+            <div style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(c.email)}</div>
+          </div>
+          <span style="font-family:monospace; font-weight:800; color:var(--primary); background:var(--surface-alt); padding:4px 8px; border-radius:8px;">
+            ${escapeHtml(c.member_code)}
+          </span>
+        </div>
+        <div style="font-size:0.84rem; color:var(--text-muted);">
+          <div>WA: ${escapeHtml(c.whatsapp)}</div>
+          <div>${escapeHtml(c.address)}</div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:0.88rem; padding-top:6px; border-top:1px solid var(--border);">
+          <span>Order: <strong>${c.order_count}</strong></span>
+          <span>Total Belanja: <strong style="color:var(--primary);">${rp(c.total_spent)}</strong></span>
+        </div>
+      </article>
+    `
+    )
+    .join("");
+
   tbody.innerHTML = res.customers
     .map(
       (c) => `

@@ -23,9 +23,11 @@ from payment import (
     PriceVerificationError,
     calculate_order_from_db,
     create_payment_transaction,
+    sign_pg_payload,
     verify_and_settle_payment,
     verify_pg_signature,
 )
+from supabase_client import get_active_products, is_supabase_enabled, rpc as sb_rpc
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -88,6 +90,8 @@ class BandengHandler(BaseHTTPRequestHandler):
         payload = verify_session_token(token)
         if not payload or payload.get("role") != "customer":
             return None
+        if is_supabase_enabled():
+            return sb_rpc("app_get_customer_by_id", {"p_id": payload.get("user_id")})
         row = conn.execute(
             "SELECT id, member_code, full_name, email, whatsapp, address, created_at FROM customers WHERE id = ?",
             (payload.get("user_id"),),
@@ -99,6 +103,8 @@ class BandengHandler(BaseHTTPRequestHandler):
         payload = verify_session_token(token)
         if not payload or payload.get("role") != "admin":
             return None
+        if is_supabase_enabled():
+            return sb_rpc("app_admin_get_by_id", {"p_admin_id": payload.get("admin_id")})
         row = conn.execute(
             "SELECT id, username, full_name, created_at FROM admins WHERE id = ?",
             (payload.get("admin_id"),),
@@ -138,11 +144,23 @@ class BandengHandler(BaseHTTPRequestHandler):
         if path == "/api/health":
             return json_response(self, 200, {"ok": True, "complaint_whatsapp": COMPLAINT_WHATSAPP})
 
-        conn = get_connection(DB_PATH)
+        conn = None if is_supabase_enabled() else get_connection(DB_PATH)
         try:
             if path == "/api/products":
                 category = (qs.get("category", [""])[0] or "").strip()
                 q = (qs.get("q", [""])[0] or "").strip()
+                if is_supabase_enabled():
+                    rows, cats = get_active_products(category=category, q=q)
+                    return json_response(
+                        self,
+                        200,
+                        {
+                            "products": rows,
+                            "categories": cats,
+                            "payment_channels": SUPPORTED_CHANNELS,
+                            "complaint_whatsapp": COMPLAINT_WHATSAPP,
+                        },
+                    )
                 sql = "SELECT * FROM products WHERE is_active = 1"
                 params = []
                 if category and category != "Semua":
@@ -178,6 +196,9 @@ class BandengHandler(BaseHTTPRequestHandler):
                 customer = self._current_customer(conn)
                 if not customer:
                     return json_response(self, 401, {"error": "Silakan login terlebih dahulu."})
+                if is_supabase_enabled():
+                    orders = sb_rpc("app_get_my_orders", {"p_customer_id": customer["id"]}) or []
+                    return json_response(self, 200, {"orders": orders})
                 orders = [
                     dict(r)
                     for r in conn.execute(
@@ -201,6 +222,11 @@ class BandengHandler(BaseHTTPRequestHandler):
 
             if path.startswith("/api/orders/"):
                 order_number = path.split("/api/orders/", 1)[1].strip()
+                if is_supabase_enabled():
+                    o = sb_rpc("app_get_order_by_number", {"p_order_number": order_number})
+                    if not o:
+                        return json_response(self, 404, {"error": "Pesanan tidak ditemukan."})
+                    return json_response(self, 200, {"order": o})
                 order = conn.execute(
                     "SELECT * FROM orders WHERE order_number = ?", (order_number,)
                 ).fetchone()
@@ -231,6 +257,9 @@ class BandengHandler(BaseHTTPRequestHandler):
                 admin = self._current_admin(conn)
                 if not admin:
                     return json_response(self, 401, {"error": "Unauthorized"})
+                if is_supabase_enabled():
+                    stats = sb_rpc("app_admin_dashboard")
+                    return json_response(self, 200, {"stats": stats})
                 stats = {
                     "total_orders": conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0],
                     "awaiting_admin_confirm": conn.execute(
@@ -253,6 +282,9 @@ class BandengHandler(BaseHTTPRequestHandler):
                     return json_response(self, 401, {"error": "Unauthorized"})
                 status_filter = (qs.get("status", [""])[0] or "").strip()
                 q = (qs.get("q", [""])[0] or "").strip()
+                if is_supabase_enabled():
+                    orders = sb_rpc("app_admin_orders", {"p_status": status_filter, "p_q": q}) or []
+                    return json_response(self, 200, {"orders": orders})
                 sql = """
                     SELECT o.*, c.member_code, c.email AS customer_email
                     FROM orders o
@@ -286,6 +318,9 @@ class BandengHandler(BaseHTTPRequestHandler):
                 admin = self._current_admin(conn)
                 if not admin:
                     return json_response(self, 401, {"error": "Unauthorized"})
+                if is_supabase_enabled():
+                    rows = sb_rpc("app_admin_products") or []
+                    return json_response(self, 200, {"products": rows})
                 rows = [
                     dict(r) for r in conn.execute("SELECT * FROM products ORDER BY id ASC").fetchall()
                 ]
@@ -295,6 +330,9 @@ class BandengHandler(BaseHTTPRequestHandler):
                 admin = self._current_admin(conn)
                 if not admin:
                     return json_response(self, 401, {"error": "Unauthorized"})
+                if is_supabase_enabled():
+                    rows = sb_rpc("app_admin_customers") or []
+                    return json_response(self, 200, {"customers": rows})
                 rows = [
                     dict(r)
                     for r in conn.execute(
@@ -313,7 +351,8 @@ class BandengHandler(BaseHTTPRequestHandler):
 
             return json_response(self, 404, {"error": "Endpoint tidak ditemukan."})
         finally:
-            conn.close()
+            if conn is not None:
+                conn.close()
 
     def do_POST(self):
         parsed = urlparse(self.path)
@@ -324,7 +363,7 @@ class BandengHandler(BaseHTTPRequestHandler):
         except Exception:
             return json_response(self, 400, {"error": "Body JSON tidak valid."})
 
-        conn = get_connection(DB_PATH)
+        conn = None if is_supabase_enabled() else get_connection(DB_PATH)
         try:
             if path == "/api/auth/register":
                 full_name = (body.get("full_name") or "").strip()
@@ -345,6 +384,36 @@ class BandengHandler(BaseHTTPRequestHandler):
                     return json_response(self, 400, {"error": "Format email tidak valid."})
                 if len(whatsapp) < 9:
                     return json_response(self, 400, {"error": "Nomor WhatsApp tidak valid."})
+
+                pw_hash = hash_password(password)
+                if is_supabase_enabled():
+                    member_code = generate_member_code(
+                        exists_fn=lambda code: sb_rpc("app_member_code_exists", {"p_member_code": code})
+                    )
+                    res = sb_rpc(
+                        "app_register_customer",
+                        {
+                            "p_member_code": member_code,
+                            "p_full_name": full_name,
+                            "p_email": email,
+                            "p_whatsapp": whatsapp,
+                            "p_address": address,
+                            "p_password_hash": pw_hash,
+                        },
+                    )
+                    if res.get("error"):
+                        return json_response(self, res.get("status", 400), {"error": res["error"]})
+                    customer = res["customer"]
+                    token = create_session_token({"role": "customer", "user_id": customer["id"]})
+                    return json_response(
+                        self,
+                        201,
+                        {
+                            "message": f"Pendaftaran berhasil! Kode member Anda: {customer['member_code']}",
+                            "customer": customer,
+                        },
+                        set_cookies=[make_cookie(CUSTOMER_COOKIE, token)],
+                    )
 
                 dup_email = conn.execute(
                     "SELECT 1 FROM customers WHERE LOWER(email) = ?", (email,)
@@ -404,7 +473,14 @@ class BandengHandler(BaseHTTPRequestHandler):
                         {"error": "Masukkan Email / No. WhatsApp / Kode Member dan password."},
                     )
 
-                user = find_customer_by_identifier(conn, identifier)
+                user = (
+                    sb_rpc(
+                        "app_find_customer",
+                        {"p_identifier": identifier, "p_norm_wa": normalize_whatsapp(identifier)},
+                    )
+                    if is_supabase_enabled()
+                    else find_customer_by_identifier(conn, identifier)
+                )
                 if not user or not verify_password(password, user["password_hash"]):
                     return json_response(
                         self, 401, {"error": "Username (Email/WA/Kode Member) atau password salah."}
@@ -452,6 +528,48 @@ class BandengHandler(BaseHTTPRequestHandler):
                     return json_response(self, 400, {"error": "Alamat pengiriman wajib diisi."})
                 if payment_channel not in SUPPORTED_CHANNELS:
                     return json_response(self, 400, {"error": "Metode pembayaran tidak valid."})
+
+                if is_supabase_enabled():
+                    order_number = f"BND-{datetime.now().strftime('%y%m%d')}-{secrets.token_hex(3).upper()}"
+                    gateway_ref = f"PG-{order_number}-{secrets.token_hex(3).upper()}"
+                    channel_info = SUPPORTED_CHANNELS[payment_channel]
+                    virtual_account = f"{channel_info['prefix']}{customer['whatsapp'][-8:]}"
+                    res = sb_rpc(
+                        "app_create_order",
+                        {
+                            "p_order_number": order_number,
+                            "p_customer_id": customer["id"],
+                            "p_customer_name": customer["full_name"],
+                            "p_customer_whatsapp": customer["whatsapp"],
+                            "p_shipping_address": shipping_address,
+                            "p_notes": notes,
+                            "p_payment_channel": payment_channel,
+                            "p_client_total": int(client_total) if client_total is not None else None,
+                            "p_items": items,
+                            "p_gateway_ref": gateway_ref,
+                            "p_virtual_account": virtual_account,
+                        },
+                    )
+                    if res.get("error"):
+                        return json_response(self, res.get("status", 400), {"error": res["error"]})
+                    expected_amount = int(res["expected_amount"])
+                    return json_response(
+                        self,
+                        201,
+                        {
+                            "message": "Pesanan dibuat. Silakan selesaikan pembayaran melalui Payment Gateway.",
+                            "order": res["order"],
+                            "payment_gateway": {
+                                "gateway_ref": gateway_ref,
+                                "payment_channel": payment_channel,
+                                "channel_label": channel_info["label"],
+                                "virtual_account": virtual_account,
+                                "expected_amount": expected_amount,
+                                "signature": sign_pg_payload(gateway_ref, expected_amount),
+                                "status": "PENDING",
+                            },
+                        },
+                    )
 
                 try:
                     calc = calculate_order_from_db(conn, items, client_total=client_total)
@@ -533,6 +651,32 @@ class BandengHandler(BaseHTTPRequestHandler):
                 if not gateway_ref:
                     return json_response(self, 400, {"error": "gateway_ref wajib diisi."})
 
+                if is_supabase_enabled():
+                    try:
+                        amt_int = int(paid_amount)
+                    except (TypeError, ValueError):
+                        amt_int = -1
+                    res = sb_rpc(
+                        "app_verify_payment",
+                        {
+                            "p_gateway_ref": gateway_ref,
+                            "p_paid_amount": amt_int,
+                            "p_payment_status": payment_status,
+                            "p_raw_payload": json.dumps(body, ensure_ascii=False),
+                        },
+                    )
+                    if not res.get("ok"):
+                        return json_response(
+                            self,
+                            400,
+                            {"ok": False, "error": res.get("error"), "detail": res.get("detail", {})},
+                        )
+                    return json_response(
+                        self,
+                        200,
+                        {"ok": True, "message": res.get("message"), "detail": res.get("detail", {})},
+                    )
+
                 # If signature is provided (external webhook), verify HMAC signature
                 if signature:
                     try:
@@ -559,9 +703,11 @@ class BandengHandler(BaseHTTPRequestHandler):
             if path == "/api/admin/login":
                 username = (body.get("username") or "").strip()
                 password = body.get("password") or ""
-                admin = conn.execute(
-                    "SELECT * FROM admins WHERE username = ?", (username,)
-                ).fetchone()
+                admin = (
+                    sb_rpc("app_admin_login", {"p_username": username})
+                    if is_supabase_enabled()
+                    else conn.execute("SELECT * FROM admins WHERE username = ?", (username,)).fetchone()
+                )
                 if not admin or not verify_password(password, admin["password_hash"]):
                     return json_response(self, 401, {"error": "Username atau password admin salah."})
                 token = create_session_token({"role": "admin", "admin_id": admin["id"]})
@@ -604,6 +750,19 @@ class BandengHandler(BaseHTTPRequestHandler):
                 }
                 if new_status not in valid_statuses:
                     return json_response(self, 400, {"error": "Status pesanan tidak valid."})
+                if is_supabase_enabled():
+                    res = sb_rpc(
+                        "app_admin_confirm_order",
+                        {
+                            "p_order_id": int(order_id),
+                            "p_order_status": new_status,
+                            "p_admin_note": admin_note,
+                            "p_confirmed_by": admin["username"],
+                        },
+                    )
+                    if res.get("error"):
+                        return json_response(self, res.get("status", 400), {"error": res["error"]})
+                    return json_response(self, 200, {"message": res["message"]})
                 order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
                 if not order:
                     return json_response(self, 404, {"error": "Pesanan tidak ditemukan."})
@@ -624,6 +783,9 @@ class BandengHandler(BaseHTTPRequestHandler):
                 admin = self._current_admin(conn)
                 if not admin:
                     return json_response(self, 401, {"error": "Unauthorized"})
+                if is_supabase_enabled():
+                    rows = sb_rpc("app_admin_products") or []
+                    return json_response(self, 200, {"products": rows})
                 pid = body.get("id")
                 name = (body.get("name") or "").strip()
                 category = (body.get("category") or "Presto").strip()
@@ -636,6 +798,25 @@ class BandengHandler(BaseHTTPRequestHandler):
 
                 if not name or price < 0 or stock < 0:
                     return json_response(self, 400, {"error": "Data produk tidak valid."})
+
+                if is_supabase_enabled():
+                    slug = "" if pid else (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") + "-" + secrets.token_hex(2))
+                    res = sb_rpc(
+                        "app_admin_upsert_product",
+                        {
+                            "p_id": int(pid) if pid else None,
+                            "p_name": name,
+                            "p_category": category,
+                            "p_description": description,
+                            "p_weight_gram": weight_gram,
+                            "p_price": price,
+                            "p_stock": stock,
+                            "p_is_active": is_active,
+                            "p_image_url": image_url,
+                            "p_slug": slug,
+                        },
+                    )
+                    return json_response(self, res.get("status", 200), res)
 
                 if pid:
                     conn.execute(
@@ -666,7 +847,8 @@ class BandengHandler(BaseHTTPRequestHandler):
 
             return json_response(self, 404, {"error": "Endpoint tidak ditemukan."})
         finally:
-            conn.close()
+            if conn is not None:
+                conn.close()
 
 
 def run_server(host: str = "127.0.0.1", port: int = 8000):

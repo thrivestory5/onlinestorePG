@@ -39,14 +39,19 @@ def normalize_whatsapp(phone: str) -> str:
     return digits
 
 
-def generate_member_code(conn, now: Optional[datetime] = None) -> str:
+def generate_member_code(conn=None, now: Optional[datetime] = None, exists_fn=None) -> str:
     """Generate unique random member code in format yymmddxxx (3 alphanumeric chars)."""
     dt = now or datetime.now()
     prefix = dt.strftime("%y%m%d")
     for _ in range(50):
         suffix = "".join(secrets.choice(ALPHANUM) for _ in range(3))
         code = f"{prefix}{suffix}"
-        exists = conn.execute("SELECT 1 FROM customers WHERE member_code = ?", (code,)).fetchone()
+        if exists_fn is not None:
+            exists = exists_fn(code)
+        elif conn is not None:
+            exists = conn.execute("SELECT 1 FROM customers WHERE member_code = ?", (code,)).fetchone()
+        else:
+            exists = False
         if not exists:
             return code
     raise RuntimeError("Failed to generate unique member code")
@@ -92,10 +97,11 @@ def find_customer_by_identifier(conn, identifier: str):
         if row:
             return row
 
-    # 2. Try member_code (case-insensitive, e.g. 261210A7K)
+    # 2. Try member_code (case-insensitive, ignore spaces/hyphens, e.g. 261210A7K)
+    clean_code = re.sub(r"[\s\-]+", "", ident).upper()
     row = conn.execute(
-        "SELECT * FROM customers WHERE UPPER(member_code) = UPPER(?)",
-        (ident,),
+        "SELECT * FROM customers WHERE UPPER(REPLACE(REPLACE(member_code, ' ', ''), '-', '')) = ?",
+        (clean_code,),
     ).fetchone()
     if row:
         return row

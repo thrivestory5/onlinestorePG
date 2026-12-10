@@ -794,7 +794,7 @@ class BandengHandler(BaseHTTPRequestHandler):
                 price = int(body.get("price") or 0)
                 stock = int(body.get("stock") or 0)
                 is_active = 1 if body.get("is_active", True) else 0
-                image_url = (body.get("image_url") or "/images/bandeng-presto.svg").strip()
+                image_url = (body.get("image_url") or "/images/bandeng-presto.jpg").strip()
 
                 if not name or price < 0 or stock < 0:
                     return json_response(self, 400, {"error": "Data produk tidak valid."})

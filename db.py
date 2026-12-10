@@ -128,7 +128,7 @@ def init_db(db_path: str = DB_PATH) -> None:
                     450,
                     48000,
                     50,
-                    "/images/bandeng-presto.svg",
+                    "/images/bandeng-presto.jpg",
                 ),
                 (
                     "bandeng-asap-khas-sidoarjo",
@@ -138,7 +138,7 @@ def init_db(db_path: str = DB_PATH) -> None:
                     500,
                     55000,
                     40,
-                    "/images/bandeng-asap.svg",
+                    "/images/bandeng-asap.jpg",
                 ),
                 (
                     "otak-otak-bandeng-bakar",
@@ -148,7 +148,7 @@ def init_db(db_path: str = DB_PATH) -> None:
                     350,
                     42000,
                     35,
-                    "/images/otak-otak.svg",
+                    "/images/otak-otak.jpg",
                 ),
                 (
                     "bandeng-tanpa-duri-cabut",
@@ -158,7 +158,7 @@ def init_db(db_path: str = DB_PATH) -> None:
                     400,
                     38000,
                     60,
-                    "/images/cabut-duri.svg",
+                    "/images/cabut-duri.jpg",
                 ),
                 (
                     "abon-bandeng-gurih",
@@ -168,7 +168,7 @@ def init_db(db_path: str = DB_PATH) -> None:
                     150,
                     35000,
                     75,
-                    "/images/abon-bandeng.svg",
+                    "/images/abon-bandeng.jpg",
                 ),
                 (
                     "pepes-bandeng-daun-kemangi",
@@ -178,7 +178,7 @@ def init_db(db_path: str = DB_PATH) -> None:
                     300,
                     32000,
                     30,
-                    "/images/pepes-bandeng.svg",
+                    "/images/pepes-bandeng.jpg",
                 ),
             ]
             for slug, name, category, desc, weight, price, stock, img in seed_products:

@@ -2,7 +2,13 @@ import sqlite3
 import os
 from datetime import datetime, timezone
 
-DB_PATH = os.environ.get("BANDENG_DB_PATH", os.path.join(os.path.dirname(__file__), "bandeng_store.db"))
+_DEFAULT_DB = (
+    "/tmp/bandeng_store.db"
+    if os.environ.get("VERCEL")
+    else os.path.join(os.path.dirname(__file__), "bandeng_store.db")
+)
+DB_PATH = os.environ.get("BANDENG_DB_PATH", _DEFAULT_DB)
+_INITIALIZED_PATHS = set()
 
 
 def get_connection(db_path: str = DB_PATH) -> sqlite3.Connection:

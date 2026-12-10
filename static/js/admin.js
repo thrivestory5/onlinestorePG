@@ -18,6 +18,7 @@ function showToast(msg) {
 
 async function api(url, opts = {}) {
   const res = await fetch(url, {
+    credentials: "same-origin",
     headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
     ...opts,
   });
@@ -362,14 +363,19 @@ async function refreshAllAdmin() {
 async function checkAdminSession() {
   try {
     await api("/api/admin/me");
-    document.getElementById("adminLoginWrap").style.display = "none";
-    document.getElementById("adminDashboardWrap").style.display = "block";
-    document.getElementById("btnAdminLogout").style.display = "inline-flex";
-    await refreshAllAdmin();
   } catch {
     document.getElementById("adminLoginWrap").style.display = "block";
     document.getElementById("adminDashboardWrap").style.display = "none";
     document.getElementById("btnAdminLogout").style.display = "none";
+    return;
+  }
+  document.getElementById("adminLoginWrap").style.display = "none";
+  document.getElementById("adminDashboardWrap").style.display = "block";
+  document.getElementById("btnAdminLogout").style.display = "inline-flex";
+  try {
+    await refreshAllAdmin();
+  } catch (err) {
+    showToast(err.message || "Gagal memuat sebagian data admin.");
   }
 }
 
